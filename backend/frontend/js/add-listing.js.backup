@@ -1,0 +1,684 @@
+// ==================== КОНФИГУРАЦИЯ ====================
+const API_URL = 'http://localhost:3000';
+let currentUser = null;
+let currentStep = 1;
+let selectedCategory = '';
+let selectedSubcategory = '';
+let allCategories = [];
+
+let listingData = {
+    photos: [],
+    damages: {},
+    options: {}
+};
+
+let selectedOptionsData = {};
+let damagesData = {};
+
+// ==================== АВТОРИЗАЦИЯ ====================
+document.addEventListener('DOMContentLoaded', async () => {
+    await checkAuth();
+    if (!currentUser) { window.location.href = 'login.html'; return; }
+    document.getElementById('userName').textContent = currentUser.name;
+    
+    await loadAllCategories();
+    setupCategorySelection();
+    setupNavigation();
+    loadStep2Form();
+    loadStep3Form();
+    loadStep4Form();
+    loadStep5Form();
+    loadStep6Form();
+    setupNumberValidation();
+    
+    setTimeout(() => { showDraftDialog(); }, 500);
+});
+
+async function checkAuth() {
+    const token = localStorage.getItem('token');
+    const userData = localStorage.getItem('user');
+    if (token && userData) currentUser = JSON.parse(userData);
+}
+
+// ===== ЗАГРУЗКА ВСЕХ КАТЕГОРИЙ =====
+async function loadAllCategories() {
+    try {
+        const response = await fetch(`${API_URL}/categories`);
+        allCategories = await response.json();
+        window.allCategories = allCategories;
+    } catch (error) {
+        console.error('Ошибка загрузки категорий:', error);
+    }
+}
+
+function getSubcategories(parentId) {
+    if (!allCategories) return [];
+    return allCategories.filter(cat => cat.parent_id === parentId);
+}
+
+// ===== ЧЕРНОВИКИ =====
+function saveDraft() {
+    if (!currentUser) return;
+    
+    const currentData = {
+        licensePlate: document.getElementById('licensePlate')?.value || '',
+        vin: document.getElementById('vin')?.value || '',
+        brand: document.getElementById('brand')?.value || '',
+        model: document.getElementById('model')?.value || '',
+        generation: document.getElementById('generation')?.value || '',
+        modification: document.getElementById('modification')?.value || '',
+        year: document.getElementById('year')?.value || '',
+        mileage: document.getElementById('mileage')?.value || '',
+        steering: document.getElementById('steering')?.value || 'left',
+        condition: document.getElementById('condition')?.value || 'not_broken',
+        ptsType: document.getElementById('ptsType')?.value || 'original',
+        ownersCount: document.getElementById('ownersCount')?.value || '1',
+        color: document.getElementById('color')?.value || '',
+        interiorColor: document.getElementById('interiorColor')?.value || '',
+        engineType: document.getElementById('engineType')?.value || '',
+        engineVolume: document.getElementById('engineVolume')?.value || '',
+        enginePower: document.getElementById('enginePower')?.value || '',
+        transmission: document.getElementById('transmission')?.value || '',
+        drive: document.getElementById('drive')?.value || '',
+        bodyType: document.getElementById('bodyType')?.value || '',
+        doors: document.getElementById('doors')?.value || '4',
+        seats: document.getElementById('seats')?.value || '5',
+        description: document.getElementById('carDescription')?.value || '',
+        exchange: document.getElementById('exchange')?.checked || false,
+        title: document.getElementById('finalTitle')?.value || '',
+        price: document.getElementById('finalPrice')?.value || '',
+        meetingAddress: document.getElementById('meetingAddress')?.value || '',
+        contactPhone: document.getElementById('contactPhone')?.checked || false,
+        phoneNumber: document.getElementById('phoneNumber')?.value || '',
+        isReseller: document.querySelector('input[name="listingType"]:checked')?.value === 'reseller' || false,
+        autoRenew: document.getElementById('autoRenew')?.checked || false,
+        videoUrl: document.getElementById('videoUrl')?.value || ''
+    };
+    
+    const draftData = {
+        userId: currentUser.id,
+        category: selectedCategory,
+        subcategory: selectedSubcategory,
+        step: currentStep,
+        data: currentData,
+        options: selectedOptionsData,
+        damages: damagesData,
+        timestamp: Date.now()
+    };
+    
+    localStorage.setItem(`draft_${currentUser.id}_car`, JSON.stringify(draftData));
+}
+
+function loadDraft() {
+    if (!currentUser) return null;
+    const savedDraft = localStorage.getItem(`draft_${currentUser.id}_car`);
+    if (!savedDraft) return null;
+    try {
+        const draft = JSON.parse(savedDraft);
+        if (Date.now() - draft.timestamp > 7 * 24 * 60 * 60 * 1000) {
+            localStorage.removeItem(`draft_${currentUser.id}_car`);
+            return null;
+        }
+        return draft;
+    } catch (e) { return null; }
+}
+
+function showDraftDialog() {
+    const draft = loadDraft();
+    if (!draft) return false;
+    
+    const dialog = document.createElement('div');
+    dialog.className = 'damage-modal active';
+    dialog.innerHTML = `
+        <div class="damage-modal-content" style="max-width: 450px; text-align: center;">
+            <i class="fas fa-save" style="font-size: 48px; color: #2196F3;"></i>
+            <h3>Незавершенное объявление</h3>
+            <p style="margin: 15px 0;">Дата сохранения: ${new Date(draft.timestamp).toLocaleString()}</p>
+            <div style="display: flex; gap: 15px; justify-content: center;">
+                <button class="btn btn-primary" onclick="window.continueDraft()">📝 Продолжить</button>
+                <button class="btn btn-outline" onclick="window.startNewDraft()">🗑️ Начать заново</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(dialog);
+    dialog.style.display = 'flex';
+    return true;
+}
+
+window.continueDraft = function() {
+    const draft = loadDraft();
+    if (!draft) return;
+    document.querySelector('.damage-modal.active')?.remove();
+    
+    selectedCategory = draft.category || 'Транспорт';
+    selectedSubcategory = draft.subcategory || 'Автомобили';
+    
+    if (draft.data) {
+        const d = draft.data;
+        if (d.licensePlate) document.getElementById('licensePlate').value = d.licensePlate;
+        if (d.vin) document.getElementById('vin').value = d.vin;
+        if (d.brand) document.getElementById('brand').value = d.brand;
+        if (d.model) document.getElementById('model').value = d.model;
+        if (d.generation) document.getElementById('generation').value = d.generation;
+        if (d.modification) document.getElementById('modification').value = d.modification;
+        if (d.year) document.getElementById('year').value = d.year;
+        if (d.mileage) document.getElementById('mileage').value = d.mileage;
+        if (d.steering) document.getElementById('steering').value = d.steering;
+        if (d.condition) document.getElementById('condition').value = d.condition;
+        if (d.ptsType) document.getElementById('ptsType').value = d.ptsType;
+        if (d.ownersCount) document.getElementById('ownersCount').value = d.ownersCount;
+        if (d.color) document.getElementById('color').value = d.color;
+        if (d.interiorColor) document.getElementById('interiorColor').value = d.interiorColor;
+        if (d.engineType) document.getElementById('engineType').value = d.engineType;
+        if (d.engineVolume) document.getElementById('engineVolume').value = d.engineVolume;
+        if (d.enginePower) document.getElementById('enginePower').value = d.enginePower;
+        if (d.transmission) document.getElementById('transmission').value = d.transmission;
+        if (d.drive) document.getElementById('drive').value = d.drive;
+        if (d.bodyType) document.getElementById('bodyType').value = d.bodyType;
+        if (d.doors) document.getElementById('doors').value = d.doors;
+        if (d.seats) document.getElementById('seats').value = d.seats;
+        if (d.description) document.getElementById('carDescription').value = d.description;
+        if (d.exchange) document.getElementById('exchange').checked = d.exchange;
+        if (d.title) document.getElementById('finalTitle').value = d.title;
+        if (d.price) document.getElementById('finalPrice').value = d.price;
+        if (d.meetingAddress) document.getElementById('meetingAddress').value = d.meetingAddress;
+        if (d.contactPhone) {
+            document.getElementById('contactPhone').checked = d.contactPhone;
+            if (d.phoneNumber) document.getElementById('phoneNumber').value = d.phoneNumber;
+            document.getElementById('phoneNumber').style.display = d.contactPhone ? 'block' : 'none';
+        }
+        if (d.isReseller) document.querySelector('input[name="listingType"][value="reseller"]').checked = true;
+        if (d.autoRenew) document.getElementById('autoRenew').checked = d.autoRenew;
+        if (d.videoUrl) document.getElementById('videoUrl').value = d.videoUrl;
+    }
+    if (draft.options) { selectedOptionsData = draft.options; if (typeof renderOptions === 'function') renderOptions(); }
+    if (draft.damages) { damagesData = draft.damages; if (typeof updateDamagesList === 'function') updateDamagesList(); }
+    goToStep(draft.step || 1);
+    alert('✅ Черновик загружен!');
+};
+
+window.startNewDraft = function() {
+    if (confirm('Удалить черновик?')) {
+        localStorage.removeItem(`draft_${currentUser.id}_car`);
+        document.querySelector('.damage-modal.active')?.remove();
+        listingData = { photos: [], damages: {}, options: {} };
+        selectedOptionsData = {};
+        damagesData = {};
+        document.querySelectorAll('input, select, textarea').forEach(el => {
+            if (el.type !== 'checkbox' && el.type !== 'radio') el.value = '';
+            else if (el.type === 'checkbox') el.checked = false;
+        });
+        document.querySelector('input[name="listingType"][value="personal"]').checked = true;
+        document.getElementById('photoPreview').innerHTML = '';
+        listingData.photos = [];
+        goToStep(1);
+        alert('🆕 Новое объявление');
+    }
+};
+
+let autoSaveTimer = null;
+function autoSave() {
+    if (autoSaveTimer) clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(() => {
+        if (currentStep >= 2 && currentStep <= 6) saveDraft();
+    }, 2000);
+}
+
+// ===== ВАЛИДАЦИЯ =====
+function setupNumberValidation() {
+    const numberFields = ['year', 'mileage', 'enginePower', 'finalPrice', 'ownersCount'];
+    numberFields.forEach(fieldId => {
+        const field = document.getElementById(fieldId);
+        if (field) field.addEventListener('input', function(e) { this.value = this.value.replace(/[^0-9]/g, ''); });
+    });
+    const engineVolume = document.getElementById('engineVolume');
+    if (engineVolume) {
+        engineVolume.addEventListener('input', function(e) {
+            let value = this.value.replace(/[^0-9.]/g, '');
+            const parts = value.split('.');
+            if (parts.length > 2) value = parts[0] + '.' + parts.slice(1).join('');
+            this.value = value;
+        });
+    }
+    const vinField = document.getElementById('vin');
+    if (vinField) vinField.addEventListener('input', function(e) { this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
+    const plateField = document.getElementById('licensePlate');
+    if (plateField) {
+        plateField.addEventListener('input', function(e) {
+            let value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+            if (value.length > 0) {
+                let formatted = '';
+                for (let i = 0; i < value.length && i < 9; i++) {
+                    if (i === 0) formatted += value[i];
+                    else if (i >= 1 && i <= 3 && /[0-9]/.test(value[i])) formatted += value[i];
+                    else if (i >= 4 && i <= 5 && /[A-Z]/.test(value[i])) formatted += value[i];
+                    else if (i === 6) formatted += ' ' + value[i];
+                    else if (i >= 7) formatted += value[i];
+                    else formatted += value[i];
+                }
+                this.value = formatted;
+            }
+        });
+    }
+}
+
+// ==================== КАТЕГОРИИ ====================
+function setupCategorySelection() {
+    document.querySelectorAll('[data-cat]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            selectedCategory = btn.dataset.cat;
+            if (selectedCategory === 'Транспорт') showSubcategories();
+            else { selectedSubcategory = ''; document.getElementById('subcategoryButtonsContainer').innerHTML = ''; document.getElementById('subcategorySelectContainer').style.display = 'none'; goToStep(2); }
+            document.getElementById('step1Error').style.display = 'none';
+            autoSave();
+        });
+    });
+}
+
+function showSubcategories() {
+    const buttonsContainer = document.getElementById('subcategoryButtonsContainer');
+    const selectContainer = document.getElementById('subcategorySelectContainer');
+    const select = document.getElementById('subcategory');
+    
+    const transportCat = allCategories.find(c => c.name === 'Транспорт' && !c.parent_id);
+    if (!transportCat) {
+        buttonsContainer.innerHTML = '<div class="loading">Загрузка...</div>';
+        return;
+    }
+    
+    const subcategories = getSubcategories(transportCat.id);
+    if (subcategories.length === 0) {
+        buttonsContainer.innerHTML = '<div class="loading">Нет подкатегорий</div>';
+        return;
+    }
+    
+    // Показываем селект
+    select.innerHTML = '<option value="">Выберите подкатегорию</option>';
+    subcategories.forEach(sub => {
+        const option = document.createElement('option');
+        option.value = sub.id;
+        option.textContent = sub.name;
+        select.appendChild(option);
+    });
+    
+    selectContainer.style.display = 'block';
+    buttonsContainer.innerHTML = '';
+    
+    select.onchange = function() {
+        const selectedId = parseInt(this.value);
+        const selectedSub = subcategories.find(s => s.id === selectedId);
+        if (selectedSub) {
+            selectedSubcategory = selectedSub.name;
+            if (selectedSub.name === 'Автомобили' || selectedSub.name === 'Легковые') {
+                goToStep(2);
+            } else {
+                alert(`Категория "${selectedSub.name}" в разработке. Пока доступны только автомобили.`);
+            }
+        }
+    };
+}
+
+// ==================== ШАГ 2 ====================
+function loadStep2Form() {
+    const container = document.getElementById('step2Content');
+    container.innerHTML = `
+        <div class="form-group"><label class="required">Фотографии (до 30 шт)</label><div class="photo-upload-area" id="photoArea"><input type="file" id="photos" multiple accept="image/*" style="display: none;"><div class="upload-placeholder" onclick="document.getElementById('photos').click()"><i class="fas fa-cloud-upload-alt" style="font-size: 48px;"></i><p>Нажмите для загрузки фото</p></div><div class="photo-preview" id="photoPreview"></div></div><div class="error-text" id="photosError">Добавьте фото</div></div>
+        <div class="form-group"><label>Видео (Rutube)</label><input type="url" id="videoUrl" placeholder="https://rutube.ru/video/..."></div>
+        <div class="form-row"><div class="form-group"><label class="required">Госномер</label><input type="text" id="licensePlate" placeholder="A001AA 777"><div class="error-text" id="plateError">Введите госномер</div></div><div class="form-group"><label class="required">VIN</label><input type="text" id="vin" placeholder="17 символов" maxlength="17"><div class="error-text" id="vinError">Введите VIN (17 символов)</div></div></div>
+        <div id="autoDataResult" style="display:none;"></div>
+        <div class="form-row"><div class="form-group"><label class="required">Марка</label><input type="text" id="brand"><div class="error-text" id="brandError">Укажите марку</div></div><div class="form-group"><label class="required">Модель</label><input type="text" id="model"><div class="error-text" id="modelError">Укажите модель</div></div></div>
+        <div class="form-row"><div class="form-group"><label>Поколение</label><input type="text" id="generation"></div><div class="form-group"><label>Модификация</label><input type="text" id="modification"></div></div>
+        <div class="form-row"><div class="form-group"><label class="required">Год</label><input type="number" id="year"><div class="error-text" id="yearError">Укажите год</div></div><div class="form-group"><label class="required">Пробег (км)</label><input type="number" id="mileage"><div class="error-text" id="mileageError">Укажите пробег</div></div></div>
+        <div class="form-row"><div class="form-group"><label>Руль</label><select id="steering"><option value="left">Левый</option><option value="right">Правый</option></select></div><div class="form-group"><label>Состояние</label><select id="condition"><option value="not_broken">Не битый</option><option value="broken">Битый</option></select></div></div>
+        <div class="form-row"><div class="form-group"><label>ПТС</label><select id="ptsType"><option value="original">Оригинал</option><option value="duplicate">Дубликат</option><option value="electronic">Электронный</option><option value="not_issued">Не оформлен</option></select></div><div class="form-group"><label>Владельцев</label><select id="ownersCount"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5+</option></select></div></div>
+        <div class="form-row"><div class="form-group"><label class="required">Цвет кузова</label><select id="color"><option value="">Выберите</option><option value="white">Белый</option><option value="black">Черный</option><option value="silver">Серебристый</option><option value="gray">Серый</option><option value="red">Красный</option><option value="blue">Синий</option><option value="green">Зеленый</option><option value="brown">Коричневый</option><option value="beige">Бежевый</option><option value="gold">Золотой</option></select><div class="error-text" id="colorError">Выберите цвет</div></div><div class="form-group"><label>Цвет салона</label><select id="interiorColor"><option value="">Выберите</option><option value="light">Светлый</option><option value="dark">Темный</option><option value="beige">Бежевый</option><option value="black">Черный</option></select></div></div>
+        <button class="btn btn-primary" onclick="checkAutoByPlate()">🔍 Проверить авто по госномеру</button>
+    `;
+    setupPhotoUpload();
+    document.querySelectorAll('#step2Content input, #step2Content select').forEach(el => { el.addEventListener('change', autoSave); el.addEventListener('input', autoSave); });
+}
+
+function setupPhotoUpload() {
+    const input = document.getElementById('photos');
+    const preview = document.getElementById('photoPreview');
+    input.addEventListener('change', function() {
+        preview.innerHTML = '';
+        listingData.photos = [];
+        const files = Array.from(this.files);
+        if (files.length > 30) { alert('Максимум 30 фото'); this.value = ''; return; }
+        files.forEach(file => {
+            listingData.photos.push(file);
+            const reader = new FileReader();
+            reader.onload = e => { const img = document.createElement('img'); img.src = e.target.result; img.className = 'preview-image'; preview.appendChild(img); };
+            reader.readAsDataURL(file);
+        });
+        document.getElementById('photosError').style.display = listingData.photos.length ? 'none' : 'block';
+        autoSave();
+    });
+}
+
+async function checkAutoByPlate() {
+    const plate = document.getElementById('licensePlate').value.toUpperCase();
+    if (plate.length < 6) { alert('Введите полный госномер'); return; }
+    const resultDiv = document.getElementById('autoDataResult');
+    resultDiv.style.display = 'block';
+    resultDiv.innerHTML = '<div class="loading">🔍 Проверка...</div>';
+    setTimeout(() => {
+        resultDiv.innerHTML = `<div style="background:#fff3cd;padding:15px;border-radius:12px;">⚠️ Для проверки требуется API ГИБДД.<br>Заполните вручную.<button class="btn btn-sm btn-outline" onclick="closeAutoResult()">Закрыть</button></div>`;
+    }, 1000);
+}
+function closeAutoResult() { document.getElementById('autoDataResult').style.display = 'none'; }
+
+// ==================== ШАГ 3 ====================
+function loadStep3Form() {
+    const container = document.getElementById('step3Content');
+    container.innerHTML = `
+        <div class="form-row"><div class="form-group"><label class="required">Топливо</label><select id="engineType"><option value="">Выберите</option><option value="Бензин">Бензин</option><option value="Дизель">Дизель</option><option value="Электро">Электро</option><option value="Гибрид">Гибрид</option></select><div class="error-text" id="engineTypeError">Выберите</div></div><div class="form-group"><label class="required">Объем (л)</label><input type="text" id="engineVolume" placeholder="2.0"><div class="error-text" id="engineVolumeError">Укажите</div></div></div>
+        <div class="form-row"><div class="form-group"><label class="required">Мощность (л.с.)</label><input type="number" id="enginePower"><div class="error-text" id="enginePowerError">Укажите</div></div><div class="form-group"><label class="required">Коробка</label><select id="transmission"><option value="">Выберите</option><option value="Механика">Механика</option><option value="Автомат">Автомат</option><option value="Вариатор">Вариатор</option><option value="Робот">Робот</option></select><div class="error-text" id="transmissionError">Выберите</div></div></div>
+        <div class="form-row"><div class="form-group"><label class="required">Привод</label><select id="drive"><option value="">Выберите</option><option value="Передний">Передний</option><option value="Задний">Задний</option><option value="Полный">Полный</option></select><div class="error-text" id="driveError">Выберите</div></div><div class="form-group"><label class="required">Кузов</label><select id="bodyType"><option value="">Выберите</option><option value="Седан">Седан</option><option value="Хэтчбек">Хэтчбек</option><option value="Универсал">Универсал</option><option value="Внедорожник">Внедорожник</option><option value="Кроссовер">Кроссовер</option><option value="Минивэн">Минивэн</option><option value="Купе">Купе</option></select><div class="error-text" id="bodyTypeError">Выберите</div></div></div>
+        <div class="form-row"><div class="form-group"><label>Двери</label><select id="doors"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></div><div class="form-group"><label>Мест</label><select id="seats"><option value="2">2</option><option value="4">4</option><option value="5">5</option><option value="7">7</option></select></div></div>
+    `;
+    document.querySelectorAll('#step3Content input, #step3Content select').forEach(el => { el.addEventListener('change', autoSave); el.addEventListener('input', autoSave); });
+}
+
+// ==================== ШАГ 4: ОПЦИИ ====================
+function loadStep4Form() {
+    document.getElementById('step4Content').innerHTML = `<div id="optionsContainer"></div>`;
+    renderOptions();
+}
+
+const optionsCategories = {
+    steering: { name: 'Усилитель руля', items: ['гидравлический', 'электрический', 'электрогидравлический'], type: 'checkbox' },
+    climate: { name: 'Управление климатом', items: ['кондиционер', 'климат контроль однозонный', 'климат контроль двухзонный'], type: 'checkbox' },
+    interior: { name: 'Салон', items: ['кожа', 'ткань', 'велюр', 'комбинированный'], type: 'checkbox' },
+    heating: { name: 'Обогрев', items: ['передних сидений', 'задних сидений', 'зеркал', 'заднего стекла', 'руля'], type: 'checkbox' },
+    windows: { name: 'Электростеклоподъемники', items: ['только передние', 'передние и задние'], type: 'checkbox' },
+    driving_assist: { name: 'Помощь при вождении', items: ['Парктроник задний', 'Парктроник передний', 'Камера заднего вида', 'Круиз-контроль', 'Датчик дождя', 'Датчик света'], type: 'checkbox' },
+    anti_theft: { name: 'Противоугонная система', items: ['Сигнализация', 'Центральный замок', 'Иммобилайзер'], type: 'checkbox' },
+    airbags: { name: 'Подушки безопасности', items: ['Фронтальные', 'Боковые передние', 'Шторки'], type: 'checkbox' },
+    multimedia: { name: 'Мультимедиа', items: ['USB', 'AUX', 'Bluetooth', 'GPS-навигатор'], type: 'checkbox' },
+    audio: { name: 'Аудиосистема', items: ['2 колонки', '4 колонки', '6 колонок', '8+ колонок'], type: 'checkbox' },
+    lights: { name: 'Фары', items: ['Противотуманные', 'Галогенные', 'Ксеноновые', 'Светодиодные'], type: 'checkbox' },
+    wheels: { name: 'Диски', items: Array.from({length: 24}, (_, i) => `${i+7} дюймов`), type: 'radio' }
+};
+
+function renderOptions() {
+    const container = document.getElementById('optionsContainer');
+    if (!container) return;
+    let html = '<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">';
+    const left = [], right = [];
+    Object.entries(optionsCategories).forEach(([k,v], i) => { if (i % 2 === 0) left.push([k,v]); else right.push([k,v]); });
+    html += '<div>';
+    left.forEach(([k,v]) => html += renderOptionBlock(k, v));
+    html += '</div><div>';
+    right.forEach(([k,v]) => html += renderOptionBlock(k, v));
+    html += '</div></div>';
+    const winterSaved = selectedOptionsData.winterTires;
+    html += `<div class="options-section"><div class="option-header" onclick="toggleOptionContent('winterTires')"><span>❄️ Зимние шины</span><i class="fas fa-chevron-down"></i></div><div class="option-content" id="opt-content-winterTires"><div class="option-item"><input type="checkbox" id="winterTiresCheck" ${winterSaved ? 'checked' : ''} onchange="toggleWinterTires()"><label>Зимние шины в комплекте</label></div></div><div class="selected-value" id="selected-winterTires">${winterSaved ? '✓ Выбрано: Зимние шины' : ''}</div></div>`;
+    container.innerHTML = html;
+    document.querySelectorAll('#optionsContainer input').forEach(el => el.addEventListener('change', autoSave));
+}
+
+function renderOptionBlock(key, cat) {
+    const saved = selectedOptionsData[key] || (cat.type === 'radio' ? null : []);
+    const isRadio = cat.type === 'radio';
+    const itemsHtml = cat.items.map(item => `<div class="option-item"><input type="${isRadio ? 'radio' : 'checkbox'}" name="${isRadio ? `opt_${key}` : ''}" value="${item}" ${isRadio ? (saved === item ? 'checked' : '') : (saved?.includes(item) ? 'checked' : '')} onchange="${isRadio ? `selectRadioOption('${key}', '${item}')` : `toggleCheckboxOption('${key}', '${item}')`}"><label>${item}</label></div>`).join('');
+    const selectedText = isRadio ? (saved ? `✓ ${saved}` : '') : (saved?.length ? `✓ ${saved.join(', ')}` : '');
+    return `<div class="options-section"><div class="option-header" onclick="toggleOptionContent('${key}')"><span>${cat.name}</span><i class="fas fa-chevron-down"></i></div><div class="option-content" id="opt-content-${key}">${itemsHtml}</div><div class="selected-value" id="selected-${key}">${selectedText}</div></div>`;
+}
+
+window.toggleOptionContent = function(key) {
+    const content = document.getElementById(`opt-content-${key}`);
+    if (content) {
+        content.classList.toggle('open');
+        const icon = content.previousElementSibling?.querySelector('i');
+        if (icon) icon.style.transform = content.classList.contains('open') ? 'rotate(180deg)' : 'rotate(0deg)';
+    }
+};
+window.toggleCheckboxOption = function(key, val) {
+    if (!selectedOptionsData[key]) selectedOptionsData[key] = [];
+    const idx = selectedOptionsData[key].indexOf(val);
+    if (idx === -1) selectedOptionsData[key].push(val);
+    else selectedOptionsData[key].splice(idx, 1);
+    const div = document.getElementById(`selected-${key}`);
+    if (div) div.innerHTML = selectedOptionsData[key].length ? `✓ ${selectedOptionsData[key].join(', ')}` : '';
+    autoSave();
+};
+window.selectRadioOption = function(key, val) {
+    selectedOptionsData[key] = val;
+    const div = document.getElementById(`selected-${key}`);
+    if (div) div.innerHTML = `✓ ${val}`;
+    const content = document.getElementById(`opt-content-${key}`);
+    if (content) content.classList.remove('open');
+    autoSave();
+};
+window.toggleWinterTires = function() {
+    const cb = document.getElementById('winterTiresCheck');
+    if (cb.checked) { selectedOptionsData.winterTires = true; document.getElementById('selected-winterTires').innerHTML = '✓ Зимние шины'; }
+    else { delete selectedOptionsData.winterTires; document.getElementById('selected-winterTires').innerHTML = ''; }
+    autoSave();
+};
+
+// ==================== ШАГ 5 ====================
+function loadStep5Form() {
+    const container = document.getElementById('step5Content');
+    container.innerHTML = `
+        <div class="form-group"><label>Описание</label><textarea id="carDescription" rows="4"></textarea></div>
+        <div class="form-group"><label>Обмен</label><label class="toggle-switch"><input type="checkbox" id="exchange"><span class="toggle-slider"></span></label></div>
+        <div class="damage-map-container"><h4>Повреждения</h4><div class="car-scheme"><img id="schemeImage" src="https://cdn-icons-png.flaticon.com/512/1670/1670586.png"><div id="damagePointsContainer"></div></div><div style="display:flex;gap:10px;justify-content:center;margin-top:15px;"><button class="btn btn-outline btn-sm" onclick="changeDamageView('front')">🔴 Спереди</button><button class="btn btn-outline btn-sm" onclick="changeDamageView('left')">⬅️ Слева</button><button class="btn btn-outline btn-sm" onclick="changeDamageView('back')">🔵 Сзади</button><button class="btn btn-outline btn-sm" onclick="changeDamageView('right')">➡️ Справа</button></div></div>
+        <div id="damagesList"></div>
+    `;
+    initDamageScheme();
+    document.querySelectorAll('#step5Content input, #step5Content textarea').forEach(el => { el.addEventListener('change', autoSave); el.addEventListener('input', autoSave); });
+}
+
+const damageViews = {
+    front: [{ name: 'Капот', x: 50, y: 18, types: ['скол','вмятина','коррозия','окрашена'] }, { name: 'Лобовое стекло', x: 50, y: 25, types: ['скол','трещина','разбито'] }, { name: 'Фара левая', x: 30, y: 22, types: ['скол','трещина','разбито'] }, { name: 'Фара правая', x: 70, y: 22, types: ['скол','трещина','разбито'] }, { name: 'Бампер передний', x: 50, y: 12, types: ['скол','вмятина','трещина'] }],
+    left: [{ name: 'Крыло переднее левое', x: 25, y: 40, types: ['скол','вмятина','коррозия'] }, { name: 'Дверь передняя левая', x: 35, y: 55, types: ['скол','вмятина','коррозия'] }, { name: 'Дверь задняя левая', x: 35, y: 75, types: ['скол','вмятина','коррозия'] }, { name: 'Крыло заднее левое', x: 25, y: 88, types: ['скол','вмятина','коррозия'] }],
+    back: [{ name: 'Крышка багажника', x: 50, y: 88, types: ['скол','вмятина','коррозия'] }, { name: 'Заднее стекло', x: 50, y: 82, types: ['скол','трещина','разбито'] }, { name: 'Фара задняя левая', x: 30, y: 88, types: ['скол','трещина','разбито'] }, { name: 'Фара задняя правая', x: 70, y: 88, types: ['скол','трещина','разбито'] }, { name: 'Бампер задний', x: 50, y: 95, types: ['скол','вмятина','трещина'] }],
+    right: [{ name: 'Крыло переднее правое', x: 75, y: 40, types: ['скол','вмятина','коррозия'] }, { name: 'Дверь передняя правая', x: 65, y: 55, types: ['скол','вмятина','коррозия'] }, { name: 'Дверь задняя правая', x: 65, y: 75, types: ['скол','вмятина','коррозия'] }, { name: 'Крыло заднее правое', x: 75, y: 88, types: ['скол','вмятина','коррозия'] }]
+};
+
+let currentDamageView = 'front';
+
+function initDamageScheme() { renderDamageZones(); }
+function renderDamageZones() {
+    const container = document.getElementById('damagePointsContainer');
+    if (!container) return;
+    container.innerHTML = '';
+    damageViews[currentDamageView].forEach(part => {
+        const point = document.createElement('div');
+        point.className = 'damage-point';
+        point.style.left = part.x + '%';
+        point.style.top = part.y + '%';
+        point.innerHTML = '+';
+        point.onclick = () => openDamageModal(part);
+        container.appendChild(point);
+    });
+}
+function changeDamageView(view) { currentDamageView = view; renderDamageZones(); }
+function openDamageModal(part) {
+    const modal = document.createElement('div');
+    modal.className = 'damage-modal active';
+    const saved = damagesData[part.name] || {};
+    modal.innerHTML = `<div class="damage-modal-content"><h3>${part.name}</h3><div class="damage-levels"><div class="damage-level green ${saved.level === 'green' ? 'active' : ''}" onclick="setDamageLevel('green')">🟢 Косметика</div><div class="damage-level yellow ${saved.level === 'yellow' ? 'active' : ''}" onclick="setDamageLevel('yellow')">🟡 Среднее</div><div class="damage-level red ${saved.level === 'red' ? 'active' : ''}" onclick="setDamageLevel('red')">🔴 Серьёзное</div></div><div class="form-group"><label>Тип:</label><div>${part.types.map(t => `<label><input type="checkbox" value="${t}" ${saved.types?.includes(t) ? 'checked' : ''}> ${t}</label><br>`).join('')}</div></div><div class="form-group"><label>Комментарий</label><textarea id="damageComment">${saved.comment || ''}</textarea></div><div style="display:flex;gap:10px;"><button class="btn btn-primary" onclick="saveDamagePart('${part.name}')">Сохранить</button><button class="btn btn-outline" onclick="closeModal(this)">Отмена</button></div></div>`;
+    document.body.appendChild(modal);
+    modal.style.display = 'flex';
+}
+function setDamageLevel(level) {
+    document.querySelectorAll('.damage-level').forEach(el => { el.classList.remove('active'); el.style.background = '#f0f0f0'; el.style.color = '#333'; });
+    const active = document.querySelector(`.damage-level.${level}`);
+    if (active) { active.classList.add('active'); active.style.background = level === 'green' ? '#4caf50' : level === 'yellow' ? '#ffc107' : '#f44336'; active.style.color = 'white'; }
+}
+function saveDamagePart(partName) {
+    const modal = document.querySelector('.damage-modal.active');
+    const types = Array.from(modal.querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.value);
+    const level = modal.querySelector('.damage-level.active')?.classList[1];
+    const comment = modal.querySelector('#damageComment').value;
+    if (!types.length) { alert('Выберите тип'); return; }
+    if (!level) { alert('Выберите степень'); return; }
+    damagesData[partName] = { types, level, comment };
+    modal.remove();
+    updateDamagesList();
+    autoSave();
+}
+function updateDamagesList() {
+    const container = document.getElementById('damagesList');
+    if (!container) return;
+    if (!Object.keys(damagesData).length) { container.innerHTML = ''; return; }
+    const levelNames = { green: '🟢 Косметика', yellow: '🟡 Среднее', red: '🔴 Серьёзное' };
+    container.innerHTML = `<h4>📋 Повреждения:</h4>` + Object.entries(damagesData).map(([part, d]) => `<div style="background:#f5f5f5;padding:10px;margin:5px 0;border-radius:8px;"><strong>${part}</strong> (${levelNames[d.level]}): ${d.types.join(', ')}<br><small>${d.comment || ''}</small><button class="btn btn-sm btn-outline" onclick="deleteDamagePart('${part}')">🗑️</button></div>`).join('');
+}
+function deleteDamagePart(part) { delete damagesData[part]; updateDamagesList(); autoSave(); }
+window.closeModal = function(btn) { btn.closest('.damage-modal').remove(); };
+
+// ==================== ШАГ 6 ====================
+function loadStep6Form() {
+    const container = document.getElementById('step6Content');
+    container.innerHTML = `
+        <div class="form-group"><label class="required">Название</label><input type="text" id="finalTitle"><div class="error-text" id="finalTitleError">Введите название</div></div>
+        <div class="form-group"><label class="required">Цена (₽)</label><input type="number" id="finalPrice"><div class="error-text" id="finalPriceError">Укажите цену</div></div>
+        <div class="form-group"><label>Место встречи</label><input type="text" id="meetingAddress"></div>
+        <div class="form-group"><label>Связь</label><div><label><input type="checkbox" id="contactChat" checked> 💬 Сообщения</label></div><div><label><input type="checkbox" id="contactPhone"> 📞 Телефон</label></div><input type="tel" id="phoneNumber" placeholder="+7 (999) 999-99-99" style="margin-top:10px;display:none;"></div>
+        <div class="form-group"><label>Тип</label><div><label><input type="radio" name="listingType" value="personal" checked> Личный авто</label></div><div><label><input type="radio" name="listingType" value="reseller"> На продажу</label></div></div>
+        <div class="form-group"><label>Автопубликация</label><label class="toggle-switch"><input type="checkbox" id="autoRenew"><span class="toggle-slider"></span></label></div>
+        <div style="display:flex;gap:15px;"><button class="btn btn-outline" onclick="showPreview()">👁️ Предпросмотр</button><button class="btn btn-primary" onclick="publishListing()">✅ Разместить</button></div>
+    `;
+    document.getElementById('contactPhone').addEventListener('change', function() { document.getElementById('phoneNumber').style.display = this.checked ? 'block' : 'none'; });
+    document.querySelectorAll('#step6Content input, #step6Content select').forEach(el => { el.addEventListener('change', autoSave); el.addEventListener('input', autoSave); });
+}
+function showPreview() { alert(`Предпросмотр:\n${document.getElementById('finalTitle').value || 'Без названия'}\nЦена: ${Number(document.getElementById('finalPrice').value || 0).toLocaleString()} ₽`); }
+
+// ==================== НАВИГАЦИЯ ====================
+function validateStep(step) {
+    if (step === 1) {
+        if (!selectedCategory) { document.getElementById('step1Error').style.display = 'block'; return false; }
+        if (selectedCategory === 'Транспорт' && selectedSubcategory !== 'Автомобили') { alert('Выберите "Автомобили"'); return false; }
+        return true;
+    }
+    if (step === 2) {
+        let valid = true;
+        if (listingData.photos.length === 0) { document.getElementById('photosError').style.display = 'block'; valid = false; }
+        if (!document.getElementById('licensePlate').value.trim()) { document.getElementById('plateError').style.display = 'block'; valid = false; }
+        if (document.getElementById('vin').value.length < 17) { document.getElementById('vinError').style.display = 'block'; valid = false; }
+        if (!document.getElementById('brand').value.trim()) { document.getElementById('brandError').style.display = 'block'; valid = false; }
+        if (!document.getElementById('model').value.trim()) { document.getElementById('modelError').style.display = 'block'; valid = false; }
+        if (!document.getElementById('year').value) { document.getElementById('yearError').style.display = 'block'; valid = false; }
+        if (!document.getElementById('mileage').value) { document.getElementById('mileageError').style.display = 'block'; valid = false; }
+        if (!document.getElementById('color').value) { document.getElementById('colorError').style.display = 'block'; valid = false; }
+        return valid;
+    }
+    if (step === 3) {
+        let valid = true;
+        if (!document.getElementById('engineType').value) { document.getElementById('engineTypeError').style.display = 'block'; valid = false; }
+        if (!document.getElementById('engineVolume').value) { document.getElementById('engineVolumeError').style.display = 'block'; valid = false; }
+        if (!document.getElementById('enginePower').value) { document.getElementById('enginePowerError').style.display = 'block'; valid = false; }
+        if (!document.getElementById('transmission').value) { document.getElementById('transmissionError').style.display = 'block'; valid = false; }
+        if (!document.getElementById('drive').value) { document.getElementById('driveError').style.display = 'block'; valid = false; }
+        if (!document.getElementById('bodyType').value) { document.getElementById('bodyTypeError').style.display = 'block'; valid = false; }
+        return valid;
+    }
+    if (step === 6) {
+        let valid = true;
+        if (!document.getElementById('finalTitle').value.trim()) { document.getElementById('finalTitleError').style.display = 'block'; valid = false; }
+        if (!document.getElementById('finalPrice').value) { document.getElementById('finalPriceError').style.display = 'block'; valid = false; }
+        return valid;
+    }
+    return true;
+}
+
+function saveStepData(step) {
+    if (step === 2) {
+        listingData.licensePlate = document.getElementById('licensePlate').value;
+        listingData.vin = document.getElementById('vin').value;
+        listingData.brand = document.getElementById('brand').value;
+        listingData.model = document.getElementById('model').value;
+        listingData.generation = document.getElementById('generation').value;
+        listingData.modification = document.getElementById('modification').value;
+        listingData.year = document.getElementById('year').value;
+        listingData.mileage = document.getElementById('mileage').value;
+        listingData.steering = document.getElementById('steering').value;
+        listingData.car_condition = document.getElementById('condition').value;
+        listingData.pts_type = document.getElementById('ptsType').value;
+        listingData.owners_count = document.getElementById('ownersCount').value;
+        listingData.color = document.getElementById('color').value;
+        listingData.interior_color = document.getElementById('interiorColor').value;
+        listingData.videoUrl = document.getElementById('videoUrl').value;
+    }
+    if (step === 3) {
+        listingData.engine_type = document.getElementById('engineType').value;
+        listingData.engine_volume = document.getElementById('engineVolume').value;
+        listingData.engine_power = document.getElementById('enginePower').value;
+        listingData.transmission = document.getElementById('transmission').value;
+        listingData.drive = document.getElementById('drive').value;
+        listingData.body_type = document.getElementById('bodyType').value;
+        listingData.doors = document.getElementById('doors').value;
+        listingData.seats = document.getElementById('seats').value;
+    }
+    if (step === 4) listingData.options = { ...selectedOptionsData };
+    if (step === 5) {
+        listingData.description = document.getElementById('carDescription').value;
+        listingData.exchange = document.getElementById('exchange').checked;
+        listingData.damages = damagesData;
+    }
+    if (step === 6) {
+        listingData.title = document.getElementById('finalTitle').value;
+        listingData.price = document.getElementById('finalPrice').value;
+        listingData.meetingAddress = document.getElementById('meetingAddress').value;
+        listingData.contact_phone = document.getElementById('contactPhone').checked;
+        listingData.phone_number = document.getElementById('phoneNumber').value;
+        listingData.is_reseller = document.querySelector('input[name="listingType"]:checked').value === 'reseller';
+        listingData.auto_renew = document.getElementById('autoRenew').checked;
+    }
+}
+
+function setupNavigation() {
+    document.getElementById('nextBtn').addEventListener('click', () => {
+        if (validateStep(currentStep)) {
+            saveStepData(currentStep);
+            if (currentStep < 6) goToStep(currentStep + 1);
+            else publishListing();
+        } else alert('❌ Заполните все поля');
+    });
+    document.getElementById('prevBtn').addEventListener('click', () => { if (currentStep > 1) { saveStepData(currentStep); goToStep(currentStep - 1); } });
+}
+
+function goToStep(step) {
+    for (let i = 1; i <= 6; i++) {
+        document.getElementById(`stepPanel${i}`).classList.remove('active');
+        const stepEl = document.getElementById(`step${i}`);
+        if (i < step) stepEl.classList.add('completed');
+        else if (i === step) stepEl.classList.add('active');
+        else stepEl.classList.remove('active', 'completed');
+    }
+    document.getElementById(`stepPanel${step}`).classList.add('active');
+    currentStep = step;
+    document.getElementById('prevBtn').style.display = step === 1 ? 'none' : 'inline-block';
+    document.getElementById('nextBtn').textContent = step === 6 ? '✅ Опубликовать' : 'Далее →';
+    autoSave();
+}
+
+// ==================== ПУБЛИКАЦИЯ ====================
+async function publishListing() {
+    if (!validateStep(6)) { alert('❌ Заполните поля'); return; }
+    saveStepData(6);
+    const token = localStorage.getItem('token');
+    const formData = new FormData();
+    for (let key in listingData) {
+        if (key === 'photos') listingData.photos.forEach(p => formData.append('images', p));
+        else if (key === 'damages') formData.append('damages', JSON.stringify(listingData.damages));
+        else if (key === 'options') formData.append('options', JSON.stringify(listingData.options));
+        else if (listingData[key] !== undefined && listingData[key] !== null) formData.append(key, listingData[key]);
+    }
+    formData.append('category', selectedSubcategory || selectedCategory);
+    try {
+        const response = await fetch(`${API_URL}/listings`, {
+            method: 'POST', headers: { 'Authorization': `Bearer ${token}` }, body: formData
+        });
+        if (response.ok) {
+            localStorage.removeItem(`draft_${currentUser.id}_car`);
+            alert('✅ Объявление отправлено!');
+            window.location.href = 'index.html';
+        } else { const err = await response.json(); alert(err.error || 'Ошибка'); }
+    } catch (e) { console.error(e); alert('❌ Ошибка соединения'); }
+}

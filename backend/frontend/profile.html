@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Личный кабинет</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .profile-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .profile-header-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 30px;
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+        
+        .profile-info {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+        
+        .profile-avatar-large {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+            color: #667eea;
+            overflow: hidden;
+            cursor: pointer;
+        }
+        
+        .profile-avatar-large img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .profile-stats {
+            display: flex;
+            gap: 30px;
+        }
+        
+        .stat-card {
+            text-align: center;
+        }
+        
+        .stat-number {
+            font-size: 28px;
+            font-weight: 700;
+        }
+        
+        .stat-label {
+            font-size: 12px;
+            opacity: 0.8;
+        }
+        
+        .profile-actions {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .icon-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .icon-btn:hover {
+            background: rgba(255,255,255,0.3);
+            transform: scale(1.05);
+        }
+        
+        .profile-tabs {
+            display: flex;
+            gap: 5px;
+            background: white;
+            border-radius: 12px;
+            padding: 5px;
+            margin-bottom: 30px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            overflow-x: auto;
+        }
+        
+        .tab-btn {
+            padding: 12px 24px;
+            border: none;
+            background: transparent;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.3s;
+            white-space: nowrap;
+        }
+        
+        .tab-btn.active {
+            background: #2196F3;
+            color: white;
+        }
+        
+        .tab-btn:hover:not(.active) {
+            background: #f0f0f0;
+        }
+        
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .listings-stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+        
+        .stat-box {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+        
+        .stat-box .value {
+            font-size: 32px;
+            font-weight: 700;
+            color: #2196F3;
+        }
+        
+        .stat-box .label {
+            color: #666;
+            margin-top: 5px;
+        }
+        
+        .listing-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        
+        .listing-badge.active { background: #4CAF50; color: white; }
+        .listing-badge.moderation { background: #FF9800; color: white; }
+        .listing-badge.rejected { background: #f44336; color: white; }
+        .listing-badge.sold { background: #9E9E9E; color: white; }
+        
+        .cars-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        
+        .car-card {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            transition: transform 0.3s;
+        }
+        
+        .car-card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .car-image {
+            height: 180px;
+            background: #f0f0f0;
+            position: relative;
+        }
+        
+        .car-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .car-info {
+            padding: 15px;
+        }
+        
+        .car-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+        
+        .car-year {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+        
+        .car-vin {
+            font-family: monospace;
+            background: #f5f5f5;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-bottom: 10px;
+        }
+        
+        .car-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .reviews-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .review-card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+        
+        .review-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+        
+        .review-rating {
+            color: #FFD700;
+        }
+        
+        .review-text {
+            color: #333;
+            margin: 10px 0;
+        }
+        
+        .review-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .settings-sidebar {
+            display: none;
+            position: fixed;
+            right: 0;
+            top: 0;
+            width: 350px;
+            height: 100vh;
+            background: white;
+            box-shadow: -2px 0 20px rgba(0,0,0,0.1);
+            z-index: 1000;
+            overflow-y: auto;
+            animation: slideIn 0.3s ease;
+        }
+        
+        .settings-sidebar.active {
+            display: block;
+        }
+        
+        @keyframes slideIn {
+            from { transform: translateX(100%); }
+            to { transform: translateX(0); }
+        }
+        
+        .settings-header {
+            padding: 20px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .settings-menu {
+            padding: 20px;
+        }
+        
+        .settings-item {
+            padding: 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.3s;
+            margin-bottom: 5px;
+        }
+        
+        .settings-item:hover {
+            background: #f5f5f5;
+        }
+        
+        .settings-item i {
+            width: 30px;
+            color: #2196F3;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1001;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal.active {
+            display: flex;
+        }
+        
+        .modal-content {
+            background: white;
+            border-radius: 16px;
+            padding: 30px;
+            width: 90%;
+            max-width: 500px;
+        }
+        
+        .vin-input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .vin-input-group input {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-family: monospace;
+            text-transform: uppercase;
+        }
+        
+        .listing-author {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #eee;
+            font-size: 12px;
+            color: #666;
+        }
+        
+        .listing-author-avatar {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #e0e0e0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            overflow: hidden;
+        }
+        
+        .listing-author-name {
+            font-weight: 500;
+            color: #2196F3;
+            cursor: pointer;
+        }
+        
+        @media (max-width: 768px) {
+            .profile-header-card {
+                flex-direction: column;
+                text-align: center;
+            }
+            
+            .profile-info {
+                flex-direction: column;
+            }
+            
+            .listings-stats {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .settings-sidebar {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <div class="logo">
+                    <a href="index.html"><h1>📋 Доска объявлений</h1></a>
+                </div>
+                <div class="user-menu" id="userMenu">
+                    <span class="user-name" id="userName"></span>
+                    <a href="profile.html" class="btn btn-primary btn-sm">👤 Профиль</a>
+                    <a href="chats.html" class="btn btn-outline btn-sm">💬 Чаты</a>
+                    <a href="add-listing.html" class="btn btn-outline btn-sm">+ Добавить</a>
+                    <button class="btn btn-outline btn-sm" id="logoutBtn">Выйти</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="profile-container">
+        <div class="profile-header-card">
+            <div class="profile-info">
+                <div class="profile-avatar-large" onclick="changeAvatar()">
+                    <i class="fas fa-user-circle"></i>
+                </div>
+                <div>
+                    <h2 id="profileName">Загрузка...</h2>
+                    <p id="profileEmail"></p>
+                    <p><i class="fas fa-map-marker-alt"></i> <span id="profileCity">Не указан</span></p>
+                    <div style="display: flex; gap: 10px; margin-top: 10px;">
+                        <button class="btn btn-sm" style="background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.3);" onclick="editProfile()">
+                            <i class="fas fa-pen"></i> Редактировать
+                        </button>
+                        <button class="btn btn-sm" style="background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.3);" onclick="changeAvatar()">
+                            <i class="fas fa-camera"></i> Сменить фото
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="profile-stats">
+                <div class="stat-card">
+                    <div class="stat-number" id="salesCount">0</div>
+                    <div class="stat-label">Продаж</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" id="ratingValue">0</div>
+                    <div class="stat-label">Рейтинг</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" id="reviewsCount">0</div>
+                    <div class="stat-label">Отзывов</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" id="devicesCount">0</div>
+                    <div class="stat-label">Устройств</div>
+                </div>
+            </div>
+            <div class="profile-actions">
+                <a href="chats.html" class="icon-btn" title="Чаты">
+                    <i class="fas fa-comments"></i>
+                </a>
+                <button class="icon-btn" onclick="openSettings()">
+                    <i class="fas fa-cog"></i>
+                </button>
+                <button class="icon-btn" onclick="openNotifications()">
+                    <i class="fas fa-bell"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="profile-tabs">
+            <button class="tab-btn active" data-tab="listings">📦 Объявления</button>
+            <button class="tab-btn" data-tab="mycars">🚗 Мои авто</button>
+            <button class="tab-btn" data-tab="reviews">⭐ Отзывы</button>
+            <button class="tab-btn" data-tab="pending">⏳ Ждут оценки</button>
+            <button class="tab-btn" data-tab="devices">📱 Устройства</button>
+        </div>
+
+        <div class="tab-content active" id="tab-listings">
+            <div class="listings-stats">
+                <div class="stat-box">
+                    <div class="value" id="activeListings">0</div>
+                    <div class="label">Активные</div>
+                </div>
+                <div class="stat-box">
+                    <div class="value" id="moderationListings">0</div>
+                    <div class="label">На проверке</div>
+                </div>
+                <div class="stat-box">
+                    <div class="value" id="rejectedListings">0</div>
+                    <div class="label">Отклонено</div>
+                </div>
+                <div class="stat-box">
+                    <div class="value" id="soldListings">0</div>
+                    <div class="label">Продано</div>
+                </div>
+            </div>
+            <div id="userListings" class="listings-grid">
+                <div class="loading">Загрузка...</div>
+            </div>
+        </div>
+
+        <div class="tab-content" id="tab-mycars">
+            <div style="margin-bottom: 20px;">
+                <button class="btn btn-primary" onclick="openAddCarModal()">
+                    <i class="fas fa-plus"></i> Добавить авто по VIN
+                </button>
+            </div>
+            <div id="userCars" class="cars-grid">
+                <div class="loading">Загрузка...</div>
+            </div>
+        </div>
+
+        <div class="tab-content" id="tab-reviews">
+            <div id="userReviews" class="reviews-list">
+                <div class="loading">Загрузка...</div>
+            </div>
+        </div>
+
+        <div class="tab-content" id="tab-pending">
+            <div id="pendingReviews" class="reviews-list">
+                <div class="loading">Загрузка...</div>
+            </div>
+        </div>
+
+        <div class="tab-content" id="tab-devices">
+            <div id="userDevices" class="listings-grid">
+                <div class="loading">Загрузка...</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="settingsSidebar" class="settings-sidebar">
+        <div class="settings-header">
+            <h3>Настройки</h3>
+            <button class="icon-btn" onclick="closeSettings()" style="background: #f0f0f0; color: #333;">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="settings-menu">
+            <div class="settings-item" onclick="openSetting('notifications')">
+                <i class="fas fa-bell"></i> Уведомления
+            </div>
+            <div class="settings-item" onclick="openSetting('security')">
+                <i class="fas fa-shield-alt"></i> Безопасность
+            </div>
+            <div class="settings-item" onclick="openSetting('ads')">
+                <i class="fas fa-ad"></i> Реклама на сайте
+            </div>
+            <div class="settings-item" onclick="openSetting('fullVersion')">
+                <i class="fas fa-desktop"></i> Полная версия
+            </div>
+            <div class="settings-item" onclick="openSetting('help')">
+                <i class="fas fa-question-circle"></i> Помощь
+            </div>
+            <div class="settings-item" onclick="openSetting('about')">
+                <i class="fas fa-info-circle"></i> О компании
+            </div>
+            <div class="settings-item" onclick="openSetting('offer')">
+                <i class="fas fa-file-contract"></i> Оферта
+            </div>
+            <div class="settings-item" onclick="openSetting('privacy')">
+                <i class="fas fa-lock"></i> Политика данных
+            </div>
+            <div class="settings-item" onclick="openSetting('rules')">
+                <i class="fas fa-gavel"></i> Правила
+            </div>
+            <div class="settings-item" onclick="openSetting('recommendations')">
+                <i class="fas fa-robot"></i> Рекомендательные технологии
+            </div>
+        </div>
+    </div>
+
+    <div id="addCarModal" class="modal">
+        <div class="modal-content">
+            <h3>Добавить автомобиль по VIN</h3>
+            <p>Введите 17-значный VIN-код автомобиля</p>
+            <div class="vin-input-group">
+                <input type="text" id="vinInput" placeholder="VIN (17 символов)" maxlength="17" style="text-transform: uppercase;">
+                <button class="btn btn-primary" onclick="searchByVIN()">🔍 Найти</button>
+            </div>
+            <div id="vinResult"></div>
+            <div style="margin-top: 20px; display: flex; gap: 10px;">
+                <button class="btn btn-primary" onclick="saveCarByVIN()">Сохранить</button>
+                <button class="btn btn-outline" onclick="closeAddCarModal()">Отмена</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/profile.js"></script>
+</body>
+</html>

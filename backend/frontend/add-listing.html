@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Добавить объявление</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #f5f5f5;
+            font-family: 'Roboto', sans-serif;
+        }
+
+        /* Основной контейнер */
+        .add-listing-container {
+            max-width: 900px;
+            margin: 30px auto;
+            background: white;
+            border-radius: 24px;
+            padding: 32px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+        }
+
+        h2 {
+            font-size: 28px;
+            color: #222;
+            margin-bottom: 8px;
+        }
+
+        .subtitle {
+            color: #6c757d;
+            margin-bottom: 32px;
+            font-size: 14px;
+        }
+
+        /* Индикатор шагов */
+        .step-indicator {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 40px;
+            position: relative;
+        }
+
+        .step-indicator::before {
+            content: '';
+            position: absolute;
+            top: 24px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: #e9ecef;
+            z-index: 1;
+        }
+
+        .step {
+            position: relative;
+            z-index: 2;
+            background: white;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 18px;
+            color: #adb5bd;
+            border: 2px solid #e9ecef;
+            background: white;
+            transition: all 0.3s;
+        }
+
+        .step.active {
+            border-color: #2196F3;
+            color: #2196F3;
+        }
+
+        .step.completed {
+            border-color: #28a745;
+            background: #28a745;
+            color: white;
+        }
+
+        .step-label {
+            position: absolute;
+            top: 56px;
+            font-size: 12px;
+            white-space: nowrap;
+            color: #6c757d;
+            font-weight: 500;
+        }
+
+        .step.active .step-label {
+            color: #2196F3;
+        }
+
+        /* Панели шагов */
+        .step-panel {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .step-panel.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Формы */
+        .form-section {
+            background: #f8f9fa;
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+
+        .form-section-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #222;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .form-section-title i {
+            color: #2196F3;
+            font-size: 20px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #495057;
+            font-size: 14px;
+        }
+
+        .form-group label.required::after {
+            content: '*';
+            color: #dc3545;
+            margin-left: 4px;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1px solid #dee2e6;
+            border-radius: 12px;
+            font-size: 15px;
+            transition: all 0.2s;
+            background: white;
+            font-family: inherit;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #2196F3;
+            box-shadow: 0 0 0 3px rgba(33, 150, 243, 0.1);
+        }
+
+        /* Подсветка незаполненных полей */
+        .form-group input.error,
+        .form-group select.error,
+        .form-group textarea.error {
+            border-color: #dc3545;
+            background: #fff5f5;
+        }
+
+        .form-group input.error:focus,
+        .form-group select.error:focus,
+        .form-group textarea.error:focus {
+            border-color: #dc3545;
+            box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.1);
+        }
+
+        .error-text {
+            color: #dc3545;
+            font-size: 12px;
+            margin-top: 5px;
+            display: none;
+        }
+
+        /* Чекбоксы и радиокнопки */
+        .checkbox-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-top: 12px;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+        }
+
+        .checkbox-item input {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+
+        .checkbox-item label {
+            margin: 0;
+            cursor: pointer;
+            font-weight: normal;
+        }
+
+        /* Опции */
+        .options-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-top: 12px;
+        }
+
+        .option-card {
+            background: white;
+            border: 1px solid #e9ecef;
+            border-radius: 12px;
+            padding: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+        }
+
+        .option-card:hover {
+            border-color: #2196F3;
+            background: #f8f9ff;
+        }
+
+        .option-card.selected {
+            border-color: #2196F3;
+            background: #e3f2fd;
+        }
+
+        .option-card i {
+            font-size: 24px;
+            color: #2196F3;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        .option-card span {
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        /* Фото */
+        .photo-upload-area {
+            border: 2px dashed #dee2e6;
+            border-radius: 16px;
+            padding: 32px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: #f8f9fa;
+        }
+
+        .photo-upload-area:hover {
+            border-color: #2196F3;
+            background: #f8f9ff;
+        }
+
+        .photo-upload-area i {
+            font-size: 48px;
+            color: #adb5bd;
+            margin-bottom: 12px;
+        }
+
+        .photo-preview {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .preview-image {
+            width: 100%;
+            aspect-ratio: 1;
+            object-fit: cover;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Кнопки */
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        .btn-primary {
+            background: #2196F3;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #1976D2;
+            transform: translateY(-1px);
+        }
+
+        .btn-outline {
+            background: white;
+            border: 1px solid #dee2e6;
+            color: #495057;
+        }
+
+        .btn-outline:hover {
+            border-color: #2196F3;
+            color: #2196F3;
+            background: #f8f9ff;
+        }
+
+        .btn-large {
+            padding: 14px 28px;
+            font-size: 16px;
+        }
+
+        .nav-buttons {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 32px;
+            padding-top: 24px;
+            border-top: 1px solid #e9ecef;
+        }
+
+        /* Автодополнение */
+        .autocomplete-items {
+            position: absolute;
+            border: 1px solid #dee2e6;
+            border-top: none;
+            z-index: 99;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: white;
+            border-radius: 0 0 12px 12px;
+            max-height: 200px;
+            overflow-y: auto;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .autocomplete-items div {
+            padding: 10px 16px;
+            cursor: pointer;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .autocomplete-items div:hover {
+            background: #f8f9ff;
+            color: #2196F3;
+        }
+
+        .form-group {
+            position: relative;
+        }
+
+        /* Категории */
+        .categories-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .category-card {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 16px;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .category-card:hover {
+            border-color: #2196F3;
+            background: #f8f9ff;
+            transform: translateY(-2px);
+        }
+
+        .category-card i {
+            font-size: 32px;
+            margin-bottom: 12px;
+            display: block;
+        }
+
+        .category-card span {
+            font-weight: 500;
+        }
+
+        /* Прогресс заполнения */
+        .progress-bar {
+            background: #e9ecef;
+            border-radius: 20px;
+            height: 4px;
+            margin-bottom: 24px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            background: #2196F3;
+            height: 100%;
+            width: 0%;
+            transition: width 0.3s;
+            border-radius: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .add-listing-container {
+                margin: 16px;
+                padding: 20px;
+            }
+
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+
+            .options-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .step-label {
+                display: none;
+            }
+
+            .categories-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <div class="logo"><a href="index.html"><h1>📍 МестоТорг</h1></a></div>
+                <div class="user-menu" id="userMenu">
+                    <span class="user-name" id="userName"></span>
+                    <a href="profile.html" class="btn btn-outline btn-sm">Профиль</a>
+                    <a href="chats.html" class="btn btn-outline btn-sm">💬 Чаты</a>
+                    <a href="add-listing.html" class="btn btn-primary btn-sm">+ Добавить</a>
+                    <button class="btn btn-outline btn-sm" id="logoutBtn">Выйти</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="add-listing-container">
+            <h2>Создать объявление</h2>
+            <p class="subtitle">Заполните информацию о товаре или услуге</p>
+
+            <!-- Прогресс заполнения -->
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+
+            <!-- Индикатор шагов -->
+            <div class="step-indicator">
+                <div class="step active" id="step1">
+                    <span>1</span>
+                    <span class="step-label">Категория</span>
+                </div>
+                <div class="step" id="step2">
+                    <span>2</span>
+                    <span class="step-label">Детали</span>
+                </div>
+                <div class="step" id="step3">
+                    <span>3</span>
+                    <span class="step-label">Фото</span>
+                </div>
+                <div class="step" id="step4">
+                    <span>4</span>
+                    <span class="step-label">Финально</span>
+                </div>
+            </div>
+
+            <!-- Шаг 1: Выбор категории -->
+            <div class="step-panel active" id="stepPanel1">
+                <div class="form-section">
+                    <div class="form-section-title">
+                        <i class="fas fa-tag"></i> Выберите категорию
+                    </div>
+                    <div class="categories-grid" id="categoriesGrid">
+                        <!-- Категории загрузятся через JS -->
+                    </div>
+                </div>
+                <div class="error-text" id="step1Error" style="text-align: center;">Выберите категорию</div>
+            </div>
+
+            <!-- Шаг 2: Детали категории (загружается динамически) -->
+            <div class="step-panel" id="stepPanel2">
+                <div id="categoryFormContainer"></div>
+            </div>
+
+            <!-- Шаг 3: Фото -->
+            <div class="step-panel" id="stepPanel3">
+                <div class="form-section">
+                    <div class="form-section-title">
+                        <i class="fas fa-camera"></i> Фотографии
+                    </div>
+                    <div class="photo-upload-area" id="photoArea">
+                        <input type="file" id="photos" multiple accept="image/*" style="display: none;">
+                        <div class="upload-placeholder" onclick="document.getElementById('photos').click()">
+                            <i class="fas fa-cloud-upload-alt"></i>
+                            <p>Нажмите для загрузки фото</p>
+                            <small>До 30 фото, формат JPG, PNG</small>
+                        </div>
+                        <div class="photo-preview" id="photoPreview"></div>
+                    </div>
+                    <div class="error-text" id="photosError">Добавьте хотя бы одно фото</div>
+                </div>
+            </div>
+
+            <!-- Шаг 4: Финальная информация -->
+            <div class="step-panel" id="stepPanel4">
+                <div class="form-section">
+                    <div class="form-section-title">
+                        <i class="fas fa-info-circle"></i> Основная информация
+                    </div>
+                    <div class="form-group">
+                        <label class="required">Название объявления</label>
+                        <input type="text" id="finalTitle" placeholder="Например: Продам iPhone 13, отличное состояние">
+                        <div class="error-text" id="finalTitleError">Введите название</div>
+                    </div>
+                    <div class="form-group">
+                        <label class="required">Цена</label>
+                        <input type="number" id="finalPrice" placeholder="Например: 50000">
+                        <div class="error-text" id="finalPriceError">Укажите цену</div>
+                    </div>
+                    <div class="form-group">
+                        <label>Описание</label>
+                        <textarea id="description" rows="4" placeholder="Подробно опишите товар, его состояние, особенности..."></textarea>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <div class="form-section-title">
+                        <i class="fas fa-map-marker-alt"></i> Местоположение
+                    </div>
+                    <div class="form-group">
+                        <label>Адрес</label>
+                        <input type="text" id="meetingAddress" placeholder="Улица, дом">
+                        <button class="btn btn-outline btn-sm" style="margin-top: 8px;" onclick="showLocationPicker()">🗺️ Выбрать на карте</button>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <div class="form-section-title">
+                        <i class="fas fa-phone"></i> Контакты
+                    </div>
+                    <div class="checkbox-group">
+                        <label class="checkbox-item">
+                            <input type="checkbox" id="contactChat" checked> 💬 Сообщения на сайте
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" id="contactPhone"> 📞 Номер телефона
+                        </label>
+                    </div>
+                    <input type="tel" id="phoneNumber" placeholder="+7 (___) ___-__-__" style="margin-top: 12px; display: none;">
+                </div>
+
+                <div class="form-section">
+                    <div class="form-section-title">
+                        <i class="fas fa-cog"></i> Дополнительно
+                    </div>
+                    <label class="checkbox-item">
+                        <input type="checkbox" id="autoRenew"> 🔄 Автопубликация (объявление будет обновляться автоматически)
+                    </label>
+                </div>
+
+                <button class="btn btn-primary btn-large" onclick="publishListing()" style="width: 100%; margin-top: 16px;">✅ Разместить объявление</button>
+            </div>
+
+            <div class="nav-buttons">
+                <button class="btn btn-outline" id="prevBtn" style="display: none;">← Назад</button>
+                <button class="btn btn-primary" id="nextBtn">Далее →</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/add-listing.js"></script>
+</body>
+</html>

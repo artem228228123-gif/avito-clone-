@@ -1,0 +1,7 @@
+POST http://127.0.0.1:5000/listings
+Content-Type: application/json
+
+{
+  "title": "Продам велосипед",
+  "price": 100
+}
